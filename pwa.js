@@ -1,7 +1,11 @@
 /* OneSignal (Web SDK v16): ein Service Worker (sw.js), keine Glocke, kein Popup von selbst.
-   Das SDK steht NICHT mehr im HTML. Es wird erst geladen, wenn der Besucher auf „Einschalten“
-   bzw. den Knopf tippt (sdkLaden) oder wenn der Browser die Erlaubnis schon hat
-   (Notification.permission === "granted", z. B. bestehende Abonnenten): dann lädt es wie bisher.
+   Das SDK steht NICHT mehr im HTML. Neue Abos nur in der installierten PWA
+   (display-mode standalone / navigator.standalone). Das SDK wird geladen, wenn der
+   Besucher in der App auf „Einschalten“ bzw. den Knopf tippt (sdkLaden) oder wenn der
+   Browser die Erlaubnis schon hat (Notification.permission === "granted", z. B.
+   bestehende Abonnenten): dann lädt es wie bisher. Im normalen Browser zeigt der
+   Knopf einen Installationshinweis und fragt keine neue Erlaubnis ab; wer schon
+   abonniert ist, kann dort weiter abbestellen.
    Der Knopf [data-push] ist sofort klickbar. Safari/WebKit verlangt, dass
    Notification.requestPermission() noch im Klick selbst aufgerufen wird.
    Die Diagnose erscheint mit ?pushdebug=1, nach einem Fehler und wenn der
@@ -323,6 +327,10 @@
     } catch (fehler) {}
     return navigator.standalone === true;
   }
+  function installText() {
+    if (ios()) return "Auf dem iPhone/iPad erst ‚Zum Home-Bildschirm‘ hinzufügen";
+    return "Benachrichtigungen gibt's in der App – erst als App installieren";
+  }
   function knoepfe() {
     return document.querySelectorAll("[data-push]");
   }
@@ -343,8 +351,16 @@
     debugZeichnen();
     if (wartet) return;
     hinweisAktualisieren();
-    if (ios() && !standalone()) {
-      setze("Auf dem iPhone/iPad erst ‚Zum Home-Bildschirm‘ hinzufügen");
+    if (abonniert) {
+      setze("Benachrichtigungen aktiv · Abbestellen", "aktiv");
+      return;
+    }
+    if (!standalone()) {
+      /* Bestehendes Abo: SDK lädt noch. Hinweis erst, wenn klar ist, dass niemand abonniert ist. */
+      if (typeof Notification !== "undefined" && Notification.permission === "granted" && !initBekannt) {
+        return;
+      }
+      setze(installText());
       return;
     }
     if (typeof Notification !== "undefined" && Notification.permission === "denied" && !abonniert) {
@@ -355,8 +371,7 @@
       setze("Gerade nicht verfügbar, bitte später nochmal");
       return;
     }
-    if (abonniert) setze("Benachrichtigungen aktiv · Abbestellen", "aktiv");
-    else setze("Benachrichtigungen bei neuen Berichten");
+    setze("Benachrichtigungen bei neuen Berichten");
   }
   function speicherLesen(schluessel) {
     try { return localStorage.getItem(schluessel); } catch (fehler) { return null; }
@@ -379,9 +394,9 @@
   function hinweisErlaubt() {
     if (document.querySelector(".push-frage")) return false;
     if (willkommenSichtbar()) return false;
-    if (hinweisErzwingen) return !willkommenKommt();
     /* Nur in der installierten PWA, nicht im normalen Browserfenster. */
     if (!standalone()) return false;
+    if (hinweisErzwingen) return !willkommenKommt();
     if (!initBekannt || abonniert) return false;
     if (speicherLesen(HINWEIS)) return false;
     if (typeof Notification !== "undefined" && Notification.permission === "denied") return false;
@@ -558,10 +573,6 @@
   function klick() {
     diagnose.schritte.klick = zeit();
     erlaubnisLaeuft = false;
-    if (ios() && !standalone()) {
-      setze("Auf dem iPhone/iPad erst ‚Zum Home-Bildschirm‘ hinzufügen");
-      return;
-    }
     if (abonniert) {
       boxNachZehn();
       optBegrenzen();
@@ -571,6 +582,13 @@
           diagnose.schritte.optInFertig = zeit();
         });
       }, "OneSignal optOut");
+      return;
+    }
+    if (!standalone()) {
+      if (typeof Notification !== "undefined" && Notification.permission === "granted" && !initBekannt) {
+        return;
+      }
+      setze(installText());
       return;
     }
     if (typeof Notification !== "undefined" && Notification.permission === "denied") {
