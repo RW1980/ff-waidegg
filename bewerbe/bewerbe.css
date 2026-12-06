@@ -29,3 +29,149 @@
   object-fit: contain;
   background: transparent;
 }
+
+/* Terminübersicht Bewerbe 2027 */
+.bw-termine { margin: 0 0 2.2rem; }
+.bw-termin-liste {
+  list-style: none;
+  margin: 0 0 1.2rem;
+  padding: 0;
+  display: grid;
+  gap: .8rem;
+}
+.bw-termin {
+  display: grid;
+  grid-template-columns: 5.8rem minmax(0, 1fr) minmax(9.5rem, 12rem);
+  gap: .85rem 1rem;
+  align-items: center;
+  padding: .85rem .9rem;
+  background: var(--sheet);
+  border: 1px solid var(--line);
+  border-radius: .9rem;
+  color: var(--ink);
+}
+.bw-termin--haupt { border-top: 4px solid var(--ember); }
+.bw-termin-datum {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  font-family: var(--display);
+  text-transform: uppercase;
+  line-height: 1;
+  overflow: hidden;
+  border-radius: .25rem;
+}
+.bw-termin-monat {
+  align-self: stretch;
+  padding: .3rem .2rem;
+  background: var(--ember);
+  color: var(--sheet);
+  font-size: .75rem;
+  letter-spacing: .12em;
+}
+.bw-termin-tag {
+  font-size: 2.15rem;
+  font-weight: 500;
+  padding: .38rem .2rem .12rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.bw-termin-wochentag {
+  font-size: .7rem;
+  letter-spacing: .08em;
+  color: var(--muted);
+  padding: 0 .15rem .35rem;
+}
+.bw-termin-text { min-width: 0; }
+.bw-termin-art {
+  margin: 0;
+  font-family: var(--display);
+  font-size: .78rem;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--ember);
+}
+.bw-termin-ort {
+  margin: .2rem 0 0;
+  font-family: var(--display);
+  font-size: clamp(1.25rem, 2.4vw, 1.55rem);
+  font-weight: 500;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  line-height: 1.15;
+}
+.bw-termin-zusatz {
+  margin: .2rem 0 0;
+  color: var(--ink-soft);
+  font-size: .95rem;
+}
+.bw-termine-unter {
+  margin: 1.4rem 0 .8rem;
+}
+.bw-termin-karte {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  text-decoration: none;
+  color: var(--ember);
+}
+.bw-termin-karte img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 800 / 560;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  border-radius: .4rem .4rem 0 0;
+  background: var(--paper);
+}
+.bw-termin-route {
+  font-family: var(--display);
+  text-transform: uppercase;
+  font-size: .78rem;
+  letter-spacing: .06em;
+  padding: .4rem 0 0;
+}
+.bw-termin-karte:hover,
+.bw-termin-karte:focus-visible { color: var(--ember-deep); }
+.bw-termin-karte:hover img,
+.bw-termin-karte:focus-visible img { border-color: var(--ember); }
+.bw-karten-quelle {
+  margin: .1rem 0 0;
+  font-size: .85rem;
+  color: var(--muted);
+}
+.bw-karten-quelle a { color: inherit; }
+@media (max-width: 599px) {
+  .bw-termin {
+    grid-template-columns: 4.8rem minmax(0, 1fr);
+    grid-template-areas:
+      "datum text"
+      "karte karte";
+    align-items: start;
+  }
+  .bw-termin-datum { grid-area: datum; }
+  .bw-termin-text { grid-area: text; padding-top: .1rem; }
+  .bw-termin-karte { grid-area: karte; }
+  .bw-termin-tag { font-size: 1.75rem; }
+  .bw-termin-ort { font-size: 1.25rem; }
+}
+@media (min-width: 900px) {
+  .bw-termin-liste { grid-template-columns: 1fr 1fr; }
+  .bw-termin {
+    grid-template-columns: 5.8rem minmax(0, 1fr);
+    grid-template-areas:
+      "datum text"
+      "karte karte";
+    align-items: start;
+  }
+  .bw-termin-datum { grid-area: datum; }
+  .bw-termin-text { grid-area: text; padding-top: .15rem; }
+  .bw-termin-karte { grid-area: karte; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bw-termin-karte img { transition: none; }
+}
