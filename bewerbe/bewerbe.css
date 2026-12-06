@@ -177,3 +177,8 @@
 @media (prefers-reduced-motion: reduce) {
   .bw-termin-karte img { transition: none; }
 }
+
+/* Saison-Karten (Bewerbe 2027 / 2026) mit Bild */
+.bw-kacheln--saison{grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));margin:1.5rem 0 2rem}
+.bw-kachel--bild{padding-top:0;overflow:hidden}
+.bw-kachel-bild{display:block;width:calc(100% + 2.4rem);max-width:none;margin:0 -1.2rem .9rem;aspect-ratio:16/9;object-fit:cover;object-position:50% 40%;background:var(--paper-2,#f3eee4)}
