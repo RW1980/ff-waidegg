@@ -121,11 +121,12 @@
 .bw-termin-karte img {
   display: block;
   width: 100%;
+  max-width: 14.5rem;
   height: auto;
-  aspect-ratio: 800 / 560;
+  aspect-ratio: 800 / 440;
   object-fit: cover;
   border: 1px solid var(--line);
-  border-radius: .4rem .4rem 0 0;
+  border-radius: .35rem;
   background: var(--paper);
 }
 .bw-termin-route {
@@ -158,19 +159,20 @@
   .bw-termin-karte { grid-area: karte; }
   .bw-termin-tag { font-size: 1.75rem; }
   .bw-termin-ort { font-size: 1.25rem; }
+  .bw-termin-karte img { max-width: 15.5rem; }
+}
+@media (min-width: 600px) {
+  .bw-termin {
+    grid-template-columns: 5.8rem minmax(0, 1fr) 10.5rem;
+    align-items: center;
+  }
+  .bw-termin-karte img { max-width: none; }
 }
 @media (min-width: 900px) {
   .bw-termin-liste { grid-template-columns: 1fr 1fr; }
   .bw-termin {
-    grid-template-columns: 5.8rem minmax(0, 1fr);
-    grid-template-areas:
-      "datum text"
-      "karte karte";
-    align-items: start;
+    grid-template-columns: 5.8rem minmax(0, 1fr) 10rem;
   }
-  .bw-termin-datum { grid-area: datum; }
-  .bw-termin-text { grid-area: text; padding-top: .15rem; }
-  .bw-termin-karte { grid-area: karte; }
 }
 @media (prefers-reduced-motion: reduce) {
   .bw-termin-karte img { transition: none; }
