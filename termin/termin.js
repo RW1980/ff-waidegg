@@ -9,6 +9,8 @@
      data-plakat-breite / data-plakat-hoehe (Pixelmaße des Plakats, reservieren den Platz),
      picture.tl-mini: Laternenfoto klein im Text, vor „Jeder Waidegger Haushalt“, nicht groß über dem Plakat,
      data-start / data-ende im Format JJJJ-MM-TTTHH:MM+01:00 (ohne data-ende: data-dauer Stunden, Standard 3),
+     data-start auch nur als Datum JJJJ-MM-TT: Termin ohne bekannte Uhrzeit (ganztägig) – es wird keine Uhrzeit angezeigt,
+       der Countdown zählt in Tagen, die .ics ist ein Ganztagstermin,
      data-bis = JJJJ-MM-TT, erster Tag, an dem der Hinweis automatisch verschwindet,
      data-uid, data-link (kanonische Terminseite, absolut oder pfadrelativ, z. B. /termine/preiswatten-2026/;
        Pflicht für „Per WhatsApp teilen“ und die URL im Kalender; ohne data-link kein Startseiten-Fallback),
@@ -22,29 +24,53 @@
 
   function zwei(n) { return (n < 10 ? "0" : "") + n; }
 
-  /* "2026-10-31T18:00+01:00" -> Wandzeit (Anzeige, .ics) + absoluter Zeitpunkt (Countdown, Ausblenden) */
+  /* Wiener UTC-Offset eines Datums (+01:00 Winter, +02:00 Sommer; Umstellung am letzten Sonntag im März/Oktober) */
+  function letzterSonntag(j, mo) { var d = new Date(Date.UTC(j, mo, 0)); return d.getUTCDate() - d.getUTCDay(); }
+  function wienerOffset(j, mo, t) {
+    var sommer = (mo > 3 && mo < 10) || (mo === 3 && t >= letzterSonntag(j, 3)) || (mo === 10 && t < letzterSonntag(j, 10));
+    return sommer ? "+02:00" : "+01:00";
+  }
+
+  /* "2026-10-31T18:00+01:00" -> Wandzeit (Anzeige, .ics) + absoluter Zeitpunkt (Countdown, Ausblenden)
+     "2027-05-22" (nur Datum) -> ganztägig, ohne Uhrzeit (00:00 Wiener Zeit als Beginn) */
   function zeit(s) {
-    var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(Z|[+-]\d{2}:\d{2})?$/.exec(s || "");
+    var m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(Z|[+-]\d{2}:\d{2})?)?$/.exec(s || "");
     if (!m) return null;
-    var off = m[6] || "+01:00";
-    return { j: +m[1], mo: +m[2], t: +m[3], h: +m[4], mi: +m[5], off: off,
-      ms: Date.parse(m[1] + "-" + m[2] + "-" + m[3] + "T" + m[4] + ":" + m[5] + ":00" + off) };
+    var ganz = m[4] === undefined;
+    var h = ganz ? "00" : m[4], mi = ganz ? "00" : m[5];
+    var off = m[6] || (ganz ? wienerOffset(+m[1], +m[2], +m[3]) : "+01:00");
+    return { j: +m[1], mo: +m[2], t: +m[3], h: +h, mi: +mi, off: off, ganz: ganz,
+      ms: Date.parse(m[1] + "-" + m[2] + "-" + m[3] + "T" + h + ":" + mi + ":00" + off) };
   }
   function plusStunden(z, std) {
     var d = new Date(Date.UTC(z.j, z.mo - 1, z.t, z.h + std, z.mi));
     return { j: d.getUTCFullYear(), mo: d.getUTCMonth() + 1, t: d.getUTCDate(), h: d.getUTCHours(),
       mi: d.getUTCMinutes(), off: z.off, ms: z.ms + std * 36e5 };
   }
+  function plusTage(z, tage) {
+    var d = new Date(Date.UTC(z.j, z.mo - 1, z.t + tage));
+    var j = d.getUTCFullYear(), mo = d.getUTCMonth() + 1, t = d.getUTCDate(), off = wienerOffset(j, mo, t);
+    return { j: j, mo: mo, t: t, h: 0, mi: 0, off: off, ganz: true,
+      ms: Date.parse(j + "-" + zwei(mo) + "-" + zwei(t) + "T00:00:00" + off) };
+  }
+  function wienerDatum(ms) { /* Kalenderdatum in Wien zu einem Zeitpunkt */
+    var p = {};
+    new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Vienna", year: "numeric", month: "2-digit", day: "2-digit" })
+      .formatToParts(new Date(ms)).forEach(function (x) { p[x.type] = +x.value; });
+    return { j: p.year, mo: p.month, t: p.day };
+  }
   function wtag(z) { return new Date(Date.UTC(z.j, z.mo - 1, z.t)).getUTCDay(); }
-  function iso(z) { return z.j + "-" + zwei(z.mo) + "-" + zwei(z.t) + "T" + zwei(z.h) + ":" + zwei(z.mi) + z.off; }
+  function datumIso(z) { return z.j + "-" + zwei(z.mo) + "-" + zwei(z.t); }
+  function iso(z) { return z.ganz ? datumIso(z) : datumIso(z) + "T" + zwei(z.h) + ":" + zwei(z.mi) + z.off; }
   function wand(z) { return z.j + zwei(z.mo) + zwei(z.t) + "T" + zwei(z.h) + zwei(z.mi) + "00"; }
 
   function lesen(d) { /* d = dataset oder einfaches Objekt */
     var start = zeit(d.start);
     if (!start) return null;
-    var ende = zeit(d.ende) || plusStunden(start, +(d.dauer || 3));
+    var ende = zeit(d.ende) || (start.ganz ? plusTage(start, 1) : plusStunden(start, +(d.dauer || 3)));
     var bis = /^\d{4}-\d{2}-\d{2}$/.test(d.bis || "") ? Date.parse(d.bis + "T00:00:00" + start.off) : ende.ms;
     return {
+      ganz: !!start.ganz,
       titel: d.titel || "", zusatz: d.zusatz || "", ort: d.ort || "", start: start, ende: ende, bis: bis,
       text: d.text || "", tel: d.tel || "", ab: d.ab === "ja", plakat: d.plakat || "", plakatAlt: d.plakatAlt || "", plakatB: d.plakatBreite || "", plakatH: d.plakatHoehe || "",
       uid: d.uid || ("termin-" + wand(start) + "@ff-waidegg.at"),
@@ -54,7 +80,9 @@
 
   function datumLang(z) { return WTAG[wtag(z)] + ", " + z.t + ". " + MONAT[z.mo - 1] + " " + z.j; }
   function uhr(z) { return zwei(z.h) + ":" + zwei(z.mi) + " Uhr"; }
-  function zeitText(c) { return ((c.ab ? "ab " : "") + uhr(c.start)).replace(/ /g, "\u00a0"); } /* ohne Umbruch in „ab 17:00 Uhr“ */
+  function zeitText(c) { return c.ganz ? "" : ((c.ab ? "ab " : "") + uhr(c.start)).replace(/ /g, "\u00a0"); } /* ohne Umbruch in „ab 17:00 Uhr“ */
+  /* Datum, bei bekannter Uhrzeit mit „, HH:MM Uhr“ */
+  function wannText(c) { return datumLang(c.start) + (c.ganz ? "" : ", " + zeitText(c)); }
   function volltitel(c) { return (c.titel + " " + c.zusatz).trim(); }
 
   /* Kanonische Terminseite; nie stillschweigend die Startseite. Relativpfade werden absolut. */
@@ -67,7 +95,7 @@
   }
   /* text ohne URL (für navigator.share); wa.me braucht die URL zusätzlich im Text, weil es kein url-Feld hat. */
   function teilText(c) {
-    return "\uD83D\uDE92 " + volltitel(c) + "\n" + datumLang(c.start) + ", " + zeitText(c) + "\n" + c.ort;
+    return "\uD83D\uDE92 " + volltitel(c) + "\n" + wannText(c) + "\n" + c.ort;
   }
 
   /* ---------- .ics (RFC 5545) ---------- */
@@ -92,9 +120,10 @@
       "BEGIN:STANDARD", "TZOFFSETFROM:+0200", "TZOFFSETTO:+0100", "TZNAME:CET", "DTSTART:19701025T030000",
       "RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU", "END:STANDARD", "END:VTIMEZONE",
       "BEGIN:VEVENT", "UID:" + c.uid, "DTSTAMP:" + stempel(jetzt),
-      "DTSTART;TZID=Europe/Vienna:" + wand(c.start), "DTEND;TZID=Europe/Vienna:" + wand(c.ende),
+      c.ganz ? "DTSTART;VALUE=DATE:" + wand(c.start).slice(0, 8) : "DTSTART;TZID=Europe/Vienna:" + wand(c.start),
+      c.ganz ? "DTEND;VALUE=DATE:" + wand(c.ende).slice(0, 8) : "DTEND;TZID=Europe/Vienna:" + wand(c.ende),
       "SUMMARY:" + esc(volltitel(c)), "LOCATION:" + esc(c.ort),
-      "DESCRIPTION:" + esc(volltitel(c) + "\n" + datumLang(c.start) + ", " + zeitText(c) + "\n" + c.ort + (c.text ? "\n" + c.text : "") + "\n" + c.link),
+      "DESCRIPTION:" + esc(volltitel(c) + "\n" + wannText(c) + "\n" + c.ort + (c.text ? "\n" + c.text : "") + "\n" + c.link),
       "URL:" + c.link, "END:VEVENT", "END:VCALENDAR"
     ];
     return z.map(falten).join("\r\n") + "\r\n";
@@ -113,6 +142,10 @@
   function restText(c, jetzt) {
     var diff = c.start.ms - jetzt;
     if (diff <= 0) return jetzt < c.ende.ms ? "Läuft gerade" : "Danke fürs Dabeisein";
+    if (c.ganz) { /* ohne Uhrzeit: nur Kalendertage (Wiener Datum) bis zum Termin zählen */
+      var h = wienerDatum(jetzt), tageG = Math.round((Date.UTC(c.start.j, c.start.mo - 1, c.start.t) - Date.UTC(h.j, h.mo - 1, h.t)) / 864e5);
+      return tageG <= 1 ? "Morgen" : "Noch " + tageG + " Tage";
+    }
     var min = Math.floor(diff / 6e4), tage = Math.floor(min / 1440), std = Math.floor((min % 1440) / 60);
     if (tage >= 1) return "Noch " + tage + (tage === 1 ? " Tag" : " Tage") + " und " + std + " Std.";
     return "Noch " + std + " Std. und " + (min % 60) + " Min.";
@@ -175,7 +208,7 @@
       var h = el("h3", "tl-e-titel", c.titel); li.appendChild(h);
       if (c.zusatz) li.appendChild(el("p", "tl-zusatz", c.zusatz));
       var wann = el("p", "tl-wann"), t = el("time");
-      t.setAttribute("datetime", iso(c.start)); t.textContent = datumLang(c.start) + ", " + zeitText(c);
+      t.setAttribute("datetime", iso(c.start)); t.textContent = wannText(c);
       wann.appendChild(t); wann.appendChild(d.createElement("br")); wann.appendChild(d.createTextNode(c.ort));
       li.appendChild(wann);
       if (c.text) {
@@ -233,6 +266,8 @@
         setze(root, "titel", c.titel);
         setze(root, "datum", datumLang(s));
         setze(root, "uhrzeit", zeitText(c));
+        var li0 = root.querySelector(".tl-leiste-info");
+        if (li0) li0.classList.toggle("tl-ohne-uhrzeit", c.ganz); /* Handy-Leiste: „ · “ vor der Uhrzeit ausblenden */
         setze(root, "tag", String(s.t));
         setze(root, "monat", MONAT_K[s.mo - 1]);
         setze(root, "wochentag-kurz", WTAG_K[wtag(s)]);
