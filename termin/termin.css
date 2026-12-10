@@ -211,3 +211,5 @@
 }
 
 @media print { .termin-ui { display: none !important; } }
+/* Handy-Leiste: Termin ohne bekannte Uhrzeit – kein „ · “ hinter dem Datum */
+.tl-leiste-info.tl-ohne-uhrzeit > .tl-trenner, .tl-leiste-info.tl-ohne-uhrzeit > [data-feld="uhrzeit"] { display: none; }
